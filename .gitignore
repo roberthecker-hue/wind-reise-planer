@@ -1,0 +1,18 @@
+# Umgebungsvariablen & Geheimnisse
+.env
+
+# Virtuelle Python-Umgebung
+.venv/
+venv/
+
+# Python-Cache
+__pycache__/
+*.py[cod]
+
+# Lokale SQLite-Datenbank
+*.db
+*.sqlite3
+
+# IDE / macOS
+.idea/
+.DS_Store
