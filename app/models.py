@@ -1,59 +1,78 @@
-from typing import Literal, Optional
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 
 class SpotCreate(BaseModel):
-  name: str = Field(..., min_length=1)
+  name: str = Field(..., min_length=1, max_length=120)
   region: Literal["ostsee", "nordsee"]
-  drive_minutes_from_hh: int = Field(..., gt=0)
-  best_wind_dirs: str = Field(..., min_length=1)
-  min_knots: float = Field(..., gt=0)
+  drive_minutes_from_hh: int = Field(..., ge=10, le=600)
+  best_wind_dirs: str = Field(..., min_length=1, max_length=60)
+  min_knots: float = Field(..., ge=1.0, le=60.0)
   bus_overnight_ok: bool = True
 
 
 class SpotUpdate(BaseModel):
-  name: Optional[str] = Field(default=None, min_length=1)
-  region: Optional[Literal["ostsee", "nordsee"]] = None
-  drive_minutes_from_hh: Optional[int] = Field(default=None, gt=0)
-  best_wind_dirs: Optional[str] = Field(default=None, min_length=1)
-  min_knots: Optional[float] = Field(default=None, gt=0)
-  bus_overnight_ok: Optional[bool] = None
+  name: str | None = Field(default=None, min_length=1, max_length=120)
+  region: Literal["ostsee", "nordsee"] | None = None
+  drive_minutes_from_hh: int | None = Field(default=None, ge=10, le=600)
+  best_wind_dirs: str | None = Field(default=None, min_length=1, max_length=60)
+  min_knots: float | None = Field(default=None, ge=1.0, le=60.0)
+  bus_overnight_ok: bool | None = None
 
 
-class Spot(SpotCreate):
+class SpotResponse(SpotCreate):
   id: int
+
+
+class Spot(SpotResponse):
+  pass
 
 
 class ForecastCreate(BaseModel):
-  spot_id: int = Field(..., gt=0)
-  forecast_at: str = Field(..., min_length=1)
-  wind_knots: float = Field(..., ge=0)
-  gust_knots: Optional[float] = Field(default=None, ge=0)
-  wind_dir: str = Field(..., min_length=1)
-  temp_c: Optional[float] = None
+  spot_id: int = Field(..., ge=1)
+  forecast_at: str = Field(..., min_length=4, max_length=40)
+  wind_knots: float = Field(..., ge=0.0, le=80.0)
+  gust_knots: float | None = Field(default=None, ge=0.0, le=100.0)
+  wind_dir: str = Field(..., min_length=1, max_length=10)
+  temp_c: float | None = Field(default=None, ge=-30.0, le=50.0)
 
 
-class Forecast(ForecastCreate):
+class ForecastResponse(ForecastCreate):
   id: int
+
+
+class Forecast(ForecastResponse):
+  pass
 
 
 class TripAdviceOutput(BaseModel):
   recommended_region: Literal["ostsee", "nordsee", "keine"]
-  best_spot_name: Optional[str] = None
+  best_spot_name: str | None = None
   stay_overnight: bool
-  nights: int = Field(..., ge=0, le=2)
-  summary: str = Field(..., min_length=1)
-  alternative_program: str = Field(..., min_length=1)
+  nights: int = Field(..., ge=0, le=5)
+  summary: str
+  alternative_program: str
 
 
-class Recommendation(BaseModel):
+class RecommendationCreateRequest(BaseModel):
+  region: Literal["ostsee", "nordsee"] | None = None
+  max_nights: int = Field(default=2, ge=0, le=5)
+  prompt_version: str = Field(default="w5-v1", min_length=1, max_length=40)
+  temperature: float = Field(default=0.2, ge=0.0, le=2.0)
+  max_output_tokens: int = Field(default=350, ge=50, le=4000)
+
+
+class RecommendationResponse(BaseModel):
   id: int
-  spot_id: Optional[int] = None
+  spot_id: int | None
   created_at: str
   recommended_region: str
   stay_overnight: bool
   nights: int
   summary: str
-  alternative_program: Optional[str] = None
-  model_name: Optional[str] = None
-  prompt_version: Optional[str] = None
+  alternative_program: str
+  model_name: str
+  prompt_version: str
+  temperature: float
+  max_output_tokens: int

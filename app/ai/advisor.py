@@ -1,152 +1,190 @@
-from datetime import datetime, timezone
-import json
 import os
-from typing import Optional
+from pathlib import Path
+from typing import Any
 
-from dotenv import load_dotenv
-from openai import OpenAI, OpenAIError
+from openai import OpenAI
 
-from app.db import get_connection
-from app.models import Recommendation, TripAdviceOutput
-from app.services.planner import build_planning_context
+from app.models import TripAdviceOutput
 
-load_dotenv()
-
-PROMPT_VERSION = "w4-v2"
 DEFAULT_MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
+DEFAULT_PROMPT_VERSION = "w5-v2"
 
-SYSTEM_PROMPT = """
-Du bist ein nüchterner, praxisnaher Berater für kurze Wingfoil- und Bus-Trips ab Hamburg
-an Ostsee oder Nordsee (Fokus: 1 bis 2 Nächte im Camper-Bus).
+SYSTEM_PROMPTS: dict[str, str] = {
+    "w4-v2": (
+        "Du bist ein präziser Reiseplaner für Wingfoil- und Camper-Bus-Trips"
+        " (1 bis 2 Nächte) ab Hamburg an Nord- und Ostsee. Bewerte die"
+        " übergebenen Spot- und Prognosedaten sachlich und klar. Wenn keine"
+        " passenden Windslots vorhanden sind, setze recommended_region auf"
+        ' "keine", stay_overnight auf false und nights auf 0. Schreibe'
+        " summary und alternative_program ohne führende Satzzeichen,"
+        " Aufzählungszeichen oder Floskeln."
+    ),
+    "w5-v1": (
+        "Du bist ein präziser Reiseplaner für Wingfoil- und Camper-Bus-Trips"
+        " (1 bis 2 Nächte) ab Hamburg an Nord- und Ostsee. Gewichte Windstärke,"
+        " passende Windrichtung und Fahrzeit ab Hamburg realistisch. Wenn keine"
+        " passenden Windslots vorliegen, setze recommended_region auf"
+        ' "keine", stay_overnight auf false und nights auf 0. Antworte knapp,'
+        " konkret und im aktiven Stil ohne führende Satzzeichen oder"
+        " Füllwörter.\n\n"
+        "Beispiel (1 Nacht, Ostsee):\n"
+        "Eingabe: Region ostsee, bester Spot Altenteil auf Fehmarn (120 Min ab"
+        " HH, 16 kn NW, Übernachtung möglich), max_nights=2.\n"
+        "Ausgabe: recommended_region='ostsee', best_spot_name='Altenteil auf"
+        " Fehmarn', stay_overnight=true, nights=1,\n"
+        "summary='Nordwest mit 16 Knoten an Altenteil lohnt einen Trip mit"
+        " einer Übernachtung im Bus.',\n"
+        "alternative_program='Spaziergang an der Steilküste bei Altenteil"
+        " und warmer Kaffee im Bus.'"
+    ),
+    "w5-v2": (
+        "Du bist ein präziser Reiseplaner für Wingfoil- und Camper-Bus-Trips"
+        " (1 bis 2 Nächte) ab Hamburg an Nord- und Ostsee. Gewichte Windstärke,"
+        " passende Windrichtung und Fahrzeit ab Hamburg realistisch. Wenn keine"
+        " passenden Windslots vorliegen, setze recommended_region auf"
+        ' "keine", stay_overnight auf false und nights auf 0 und liefere'
+        " trotzdem ein konkretes, aktives alternative_program (nie leer).\n\n"
+        "Beispiel 1 (Wind vorhanden, 1 Nacht, Ostsee):\n"
+        "Eingabe: Region ostsee, bester Spot Altenteil auf Fehmarn (120 Min ab"
+        " HH, 16 kn NW, Übernachtung möglich), max_nights=2.\n"
+        "Ausgabe: recommended_region='ostsee', best_spot_name='Altenteil auf"
+        " Fehmarn', stay_overnight=true, nights=1,\n"
+        "summary='Nordwest mit 16 Knoten an Altenteil lohnt einen Trip mit"
+        " einer Übernachtung im Bus.',\n"
+        "alternative_program='Spaziergang an der Steilküste bei Altenteil"
+        " und warmer Kaffee im Bus.'\n\n"
+        "Beispiel 2 (Flaute, keine passenden Windslots):\n"
+        "Eingabe: Region ostsee, bester Spot Pelzerhaken (90 Min ab HH, 6 kn"
+        " O bei min_knots 14), max_nights=2.\n"
+        "Ausgabe: recommended_region='keine', best_spot_name=null,"
+        " stay_overnight=false, nights=0,\n"
+        "summary='Zu wenig Wind für Wingfoil in der Region ostsee.',\n"
+        "alternative_program='Tagesausflug ab Hamburg an die Ostsee mit"
+        " Strandspaziergang und Fischbrötchen am Hafen.'"
+    ),
+}
 
-Regeln:
-- Bewerte die gelieferten Spot-Auswertungen und Wind-Slots sachlich und direkt.
-- Wenn über alle ausgewerteten Spots kein einziger passender Wind-Slot vorliegt (matching_slots_count == 0),
-  setze recommended_region zwingend auf "keine", stay_overnight auf false und nights auf 0.
-- Empfehle eine Übernachtung im Bus (stay_overnight=True) nur, wenn bus_overnight_ok wahr ist
-  und sich Fahrzeit sowie Windfenster lohnen.
-- Schreibe summary und alternative_program als sauberen Fließtext ohne führende Sonderzeichen,
-  Klammern, eckige Klammern (wie "]"), Anführungszeichen oder Markdown-Listen.
-- Erfinde keine Wind- oder Spotdaten, die nicht im Kontext stehen.
-""".strip()
+
+def _load_dotenv_if_present() -> None:
+  env_path = Path(__file__).resolve().parent.parent.parent / ".env"
+  if not env_path.is_file():
+    return
+  for line in env_path.read_text(encoding="utf-8").splitlines():
+    stripped = line.strip()
+    if not stripped or stripped.startswith("#") or "=" not in stripped:
+      continue
+    key, value = stripped.split("=", 1)
+    key = key.strip()
+    value = value.strip().strip('"').strip("'")
+    if key and key not in os.environ:
+      os.environ[key] = value
 
 
 def _clean_text(value: str) -> str:
-  cleaned = value.strip()
-  while cleaned and cleaned[0] in '"]\'*-•# \t\r\n':
-    cleaned = cleaned[1:].lstrip()
-  return cleaned
+  return value.lstrip(" -*•\n\t").strip()
 
 
-def _build_user_prompt(context: dict) -> str:
-  payload = json.dumps(context, ensure_ascii=False, indent=2)
-  return (
-      "Analysiere diese Auswertung für einen 1-2-Nächte-Bus-Trip ab Hamburg"
-      f" und triff eine klare Entscheidung:\n\n{payload}"
+def _log_token_usage(
+    response: Any,
+    model: str,
+    prompt_version: str,
+    temperature: float,
+) -> None:
+  usage = getattr(response, "usage", None)
+  if usage is None:
+    print(
+        f"[advisor] version={prompt_version} model={model}"
+        f" temp={temperature} usage=unavailable"
+    )
+    return
+
+  input_tokens = getattr(
+      usage, "input_tokens", getattr(usage, "prompt_tokens", "n/a")
+  )
+  output_tokens = getattr(
+      usage, "output_tokens", getattr(usage, "completion_tokens", "n/a")
+  )
+  total_tokens = getattr(usage, "total_tokens", "n/a")
+  print(
+      f"[advisor] version={prompt_version} model={model} temp={temperature}"
+      f" input_tokens={input_tokens} output_tokens={output_tokens}"
+      f" total_tokens={total_tokens}"
   )
 
 
-def generate_and_save_recommendation(
-    region: Optional[str] = None,
-    max_nights: int = 2,
-    model_name: str = DEFAULT_MODEL,
-) -> Recommendation:
+def _has_matching_wind_slots(planning_context: dict[str, Any]) -> bool:
+  if not isinstance(planning_context, dict):
+    return True
+
+  top_candidate = planning_context.get("top_candidate")
+  if isinstance(top_candidate, dict):
+    count = top_candidate.get("matching_slots_count")
+    if isinstance(count, (int, float)):
+      return count > 0
+    slots = top_candidate.get("matching_slots")
+    if isinstance(slots, list):
+      return len(slots) > 0
+
+  evaluations = planning_context.get("evaluations")
+  if isinstance(evaluations, list) and evaluations:
+    return any(
+        isinstance(ev, dict) and (ev.get("matching_slots_count") or 0) > 0
+        for ev in evaluations
+    )
+
+  return True
+
+
+def generate_trip_advice(
+    planning_context: dict[str, Any],
+    *,
+    model: str = DEFAULT_MODEL,
+    prompt_version: str = DEFAULT_PROMPT_VERSION,
+    temperature: float = 0.2,
+    max_output_tokens: int = 350,
+) -> TripAdviceOutput:
+  _load_dotenv_if_present()
   api_key = os.getenv("OPENAI_API_KEY")
   if not api_key:
-    raise RuntimeError("OPENAI_API_KEY fehlt in der Umgebung oder in .env")
+    raise RuntimeError("OPENAI_API_KEY ist nicht gesetzt.")
 
-  context = build_planning_context(region=region, max_nights=max_nights)
+  system_prompt = SYSTEM_PROMPTS.get(prompt_version)
+  if not system_prompt:
+    raise ValueError(f"Unbekannte prompt_version: {prompt_version}")
+
   client = OpenAI(api_key=api_key)
+  response = client.responses.parse(
+      model=model,
+      temperature=temperature,
+      max_output_tokens=max_output_tokens,
+      input=[
+          {"role": "system", "content": system_prompt},
+          {"role": "user", "content": str(planning_context)},
+      ],
+      text_format=TripAdviceOutput,
+  )
 
-  try:
-    response = client.responses.parse(
-        model=model_name,
-        input=[
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": _build_user_prompt(context)},
-        ],
-        text_format=TripAdviceOutput,
-    )
-  except OpenAIError as exc:
-    raise RuntimeError(f"OpenAI-Anfrage fehlgeschlagen: {exc}") from exc
+  _log_token_usage(
+      response=response,
+      model=model,
+      prompt_version=prompt_version,
+      temperature=temperature,
+  )
 
-  parsed: Optional[TripAdviceOutput] = response.output_parsed
+  parsed = response.output_parsed
   if parsed is None:
-    raise RuntimeError("OpenAI hat keine strukturierte Ausgabe geliefert")
+    raise RuntimeError("OpenAI hat kein strukturiertes Ergebnis geliefert.")
 
-  total_matching_slots = sum(
-      item.get("matching_slots_count", 0) for item in context.get("evaluations", [])
-  )
-  recommended_region = parsed.recommended_region
-  stay_overnight = parsed.stay_overnight
-  nights = parsed.nights
+  if not _has_matching_wind_slots(planning_context):
+    parsed.recommended_region = "keine"
+    parsed.stay_overnight = False
+    parsed.nights = 0
 
-  if total_matching_slots == 0:
-    recommended_region = "keine"
-    stay_overnight = False
-    nights = 0
-
-  summary = _clean_text(parsed.summary)
-  alternative_program = _clean_text(parsed.alternative_program)
-
-  top_candidate = context.get("top_candidate")
-  matched_spot_id: Optional[int] = None
-  if parsed.best_spot_name and context.get("evaluations"):
-    for item in context["evaluations"]:
-      if (
-          item["spot_name"].strip().lower()
-          == parsed.best_spot_name.strip().lower()
-      ):
-        matched_spot_id = item["spot_id"]
-        break
-  if matched_spot_id is None and top_candidate:
-    matched_spot_id = top_candidate["spot_id"]
-
-  created_at = datetime.now(timezone.utc).isoformat()
-
-  with get_connection() as conn:
-    cursor = conn.execute(
-        """
-            INSERT INTO recommendations (
-                spot_id,
-                created_at,
-                recommended_region,
-                stay_overnight,
-                nights,
-                summary,
-                alternative_program,
-                model_name,
-                prompt_version
-            )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-        (
-            matched_spot_id,
-            created_at,
-            recommended_region,
-            int(stay_overnight),
-            nights,
-            summary,
-            alternative_program,
-            model_name,
-            PROMPT_VERSION,
-        ),
+  parsed.summary = _clean_text(parsed.summary)
+  parsed.alternative_program = _clean_text(parsed.alternative_program)
+  if not parsed.alternative_program:
+    parsed.alternative_program = (
+        "Kurzer Ausflug ab Hamburg ans Wasser ohne Wingfoil und gemütlicher"
+        " Kaffee im Bus."
     )
-    conn.commit()
-    rec_id = cursor.lastrowid
-    row = conn.execute(
-        "SELECT * FROM recommendations WHERE id = ?", (rec_id,)
-    ).fetchone()
-
-  return Recommendation(
-      id=row["id"],
-      spot_id=row["spot_id"],
-      created_at=row["created_at"],
-      recommended_region=row["recommended_region"],
-      stay_overnight=bool(row["stay_overnight"]),
-      nights=row["nights"],
-      summary=row["summary"],
-      alternative_program=row["alternative_program"],
-      model_name=row["model_name"],
-      prompt_version=row["prompt_version"],
-  )
+  return parsed

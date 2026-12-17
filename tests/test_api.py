@@ -124,7 +124,7 @@ def test_forecast_and_recommendation_persistence(client):
       best_spot_name="Altenteil auf Fehmarn",
       stay_overnight=True,
       nights=1,
-      summary="Starker Nordwest mit 16 Knoten und 2 Stunden Anfahrt ab Hamburg.",
+      summary="Nordwest mit 16 Knoten an Altenteil lohnt einen Trip mit einer Übernachtung im Bus.",
       alternative_program="Spaziergang an der Steilküste bei Altenteil.",
   )
 
@@ -133,14 +133,24 @@ def test_forecast_and_recommendation_persistence(client):
       "OpenAI",
       side_effect=lambda api_key: _DummyClient(api_key, mock_output),
   ):
-    rec_res = test_client.post("/recommendations?region=ostsee&max_nights=2")
+    rec_res = test_client.post(
+        "/recommendations",
+        json={
+            "region": "ostsee",
+            "max_nights": 2,
+            "prompt_version": "w5-v1",
+            "temperature": 0.2,
+            "max_output_tokens": 350,
+        },
+    )
 
   assert rec_res.status_code == 201
   rec_data = rec_res.json()
   assert rec_data["recommended_region"] == "ostsee"
   assert rec_data["stay_overnight"] is True
   assert rec_data["nights"] == 1
-  assert rec_data["prompt_version"] == "w4-v2"
+  assert rec_data["prompt_version"] == "w5-v1"
+  assert rec_data["temperature"] == 0.2
 
   rec_list = test_client.get("/recommendations")
   assert rec_list.status_code == 200
@@ -183,7 +193,7 @@ def test_recommendation_no_matching_wind_slots_sets_keine(client):
       stay_overnight=True,
       nights=1,
       summary="Wenig Wind an der Ostsee.",
-      alternative_program="Ausflug in Hamburg oder an die Küste ohne Wingfoil.",
+      alternative_program="Ausflug in Hamburg ohne Wingfoil.",
   )
 
   with patch.object(
@@ -191,7 +201,16 @@ def test_recommendation_no_matching_wind_slots_sets_keine(client):
       "OpenAI",
       side_effect=lambda api_key: _DummyClient(api_key, mock_output),
   ):
-    rec_res = test_client.post("/recommendations?region=ostsee&max_nights=2")
+    rec_res = test_client.post(
+        "/recommendations",
+        json={
+            "region": "ostsee",
+            "max_nights": 2,
+            "prompt_version": "w4-v2",
+            "temperature": 0.1,
+            "max_output_tokens": 300,
+        },
+    )
 
   assert rec_res.status_code == 201
   rec_data = rec_res.json()
