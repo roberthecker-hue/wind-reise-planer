@@ -190,12 +190,15 @@ def create_recommendation(payload: RecommendationCreateRequest):
   requested_model = getattr(payload, "model", None)
   active_model = requested_model or get_default_model()
 
-  with get_connection() as conn:
+  try:
     planning_context = build_planning_context(
         payload.region,
         payload.max_nights,
     )
+  except ValueError as exc:
+    raise HTTPException(status_code=400, detail=str(exc)) from exc
 
+  with get_connection() as conn:
     try:
       advice = generate_trip_advice(
           planning_context,
