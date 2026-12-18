@@ -2,7 +2,7 @@ import sqlite3
 
 from fastapi import APIRouter, HTTPException, Query
 
-from app.ai.advisor import DEFAULT_MODEL, generate_trip_advice
+from app.ai.advisor import generate_trip_advice, get_default_model
 from app.db import get_connection
 from app.models import (
     ForecastCreate,
@@ -186,6 +186,9 @@ def list_forecasts(spot_id: int | None = Query(default=None)):
     "/recommendations", response_model=RecommendationResponse, status_code=201
 )
 def create_recommendation(payload: RecommendationCreateRequest):
+  requested_model = getattr(payload, "model", None)
+  active_model = requested_model or get_default_model()
+
   with get_connection() as conn:
     planning_context = build_planning_context(
         payload.region,
@@ -195,7 +198,7 @@ def create_recommendation(payload: RecommendationCreateRequest):
     try:
       advice = generate_trip_advice(
           planning_context,
-          model=DEFAULT_MODEL,
+          model=requested_model,
           prompt_version=payload.prompt_version,
           temperature=payload.temperature,
           max_output_tokens=payload.max_output_tokens,
@@ -240,7 +243,7 @@ def create_recommendation(payload: RecommendationCreateRequest):
             advice.nights,
             advice.summary,
             advice.alternative_program,
-            DEFAULT_MODEL,
+            active_model,
             payload.prompt_version,
             payload.temperature,
             payload.max_output_tokens,
