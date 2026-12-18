@@ -58,9 +58,10 @@ class TripAdviceOutput(BaseModel):
 class RecommendationCreateRequest(BaseModel):
   region: Literal["ostsee", "nordsee"] | None = None
   max_nights: int = Field(default=2, ge=0, le=5)
-  prompt_version: str = Field(default="w5-v1", min_length=1, max_length=40)
+  model: str | None = Field(default=None, max_length=120)
+  prompt_version: str = Field(default="w5-v2", min_length=1, max_length=40)
   temperature: float = Field(default=0.2, ge=0.0, le=2.0)
-  max_output_tokens: int = Field(default=350, ge=50, le=4000)
+  max_output_tokens: int = Field(default=1500, ge=50, le=4000)
 
 
 class RecommendationResponse(BaseModel):
