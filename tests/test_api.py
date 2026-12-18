@@ -1,4 +1,5 @@
 import importlib
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
@@ -7,26 +8,38 @@ import pytest
 from app.models import TripAdviceOutput
 
 
-class _DummyResponse:
-
-  def __init__(self, parsed: TripAdviceOutput):
-    self.output_parsed = parsed
-
-
-class _DummyResponses:
+class _DummyCompletions:
 
   def __init__(self, parsed: TripAdviceOutput):
     self._parsed = parsed
 
   def parse(self, **kwargs):
-    return _DummyResponse(self._parsed)
+    return SimpleNamespace(
+        choices=[
+            SimpleNamespace(
+                message=SimpleNamespace(parsed=self._parsed),
+                finish_reason="stop",
+            )
+        ],
+        usage=SimpleNamespace(
+            prompt_tokens=10,
+            completion_tokens=20,
+            total_tokens=30,
+        ),
+    )
+
+
+class _DummyChat:
+
+  def __init__(self, parsed: TripAdviceOutput):
+    self.completions = _DummyCompletions(parsed)
 
 
 class _DummyClient:
 
   def __init__(self, api_key: str, parsed: TripAdviceOutput):
     self.api_key = api_key
-    self.responses = _DummyResponses(parsed)
+    self.chat = _DummyChat(parsed)
 
 
 @pytest.fixture
@@ -131,7 +144,7 @@ def test_forecast_and_recommendation_persistence(client):
   with patch.object(
       advisor_module,
       "OpenAI",
-      side_effect=lambda api_key: _DummyClient(api_key, mock_output),
+      side_effect=lambda api_key, **kwargs: _DummyClient(api_key, mock_output),
   ):
     rec_res = test_client.post(
         "/recommendations",
@@ -199,7 +212,7 @@ def test_recommendation_no_matching_wind_slots_sets_keine(client):
   with patch.object(
       advisor_module,
       "OpenAI",
-      side_effect=lambda api_key: _DummyClient(api_key, mock_output),
+      side_effect=lambda api_key, **kwargs: _DummyClient(api_key, mock_output),
   ):
     rec_res = test_client.post(
         "/recommendations",
