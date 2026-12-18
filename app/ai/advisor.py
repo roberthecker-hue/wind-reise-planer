@@ -3,7 +3,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from openai import OpenAI
+from openai import APIConnectionError, APIStatusError, LengthFinishReasonError, OpenAI, OpenAIError
 
 from app.models import TripAdviceOutput
 
@@ -200,7 +200,7 @@ def generate_trip_advice(
     model: str | None = None,
     prompt_version: str = DEFAULT_PROMPT_VERSION,
     temperature: float = 0.2,
-    max_output_tokens: int = 350,
+    max_output_tokens: int = 1500,
 ) -> TripAdviceOutput:
   _load_dotenv_if_present()
 
@@ -215,16 +215,24 @@ def generate_trip_advice(
   )
 
   start_time = time.perf_counter()
-  response = client.chat.completions.parse(
-      model=resolved_model,
-      temperature=temperature,
-      max_tokens=max_output_tokens,
-      messages=[
-          {"role": "system", "content": system_prompt},
-          {"role": "user", "content": str(planning_context)},
-      ],
-      response_format=TripAdviceOutput,
-  )
+  try:
+    response = client.chat.completions.parse(
+        model=resolved_model,
+        temperature=temperature,
+        max_tokens=max_output_tokens,
+        messages=[
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": str(planning_context)},
+        ],
+        response_format=TripAdviceOutput,
+    )
+  except LengthFinishReasonError as exc:
+    raise RuntimeError(
+        "Antwort durch Token-Limit abgebrochen - max_output_tokens erhöhen."
+    ) from exc
+  except (APIStatusError, APIConnectionError, OpenAIError) as exc:
+    raise RuntimeError(f"Provider-Fehler bei {provider}: {exc}") from exc
+
   latency_s = time.perf_counter() - start_time
 
   _log_usage_and_latency(

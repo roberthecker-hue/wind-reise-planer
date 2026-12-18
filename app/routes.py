@@ -1,6 +1,7 @@
 import sqlite3
 
 from fastapi import APIRouter, HTTPException, Query
+from openai import LengthFinishReasonError, OpenAIError
 
 from app.ai.advisor import generate_trip_advice, get_default_model
 from app.db import get_connection
@@ -205,7 +206,12 @@ def create_recommendation(payload: RecommendationCreateRequest):
       )
     except ValueError as exc:
       raise HTTPException(status_code=400, detail=str(exc)) from exc
-    except RuntimeError as exc:
+    except LengthFinishReasonError as exc:
+      raise HTTPException(
+          status_code=502,
+          detail="Antwort durch Token-Limit abgebrochen - max_output_tokens erhöhen.",
+      ) from exc
+    except (OpenAIError, RuntimeError) as exc:
       raise HTTPException(status_code=502, detail=str(exc)) from exc
 
     top_candidate = (
