@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#FBF7F0" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Wind-Buddy" />
+  <title>Wind &amp; Travel Buddy</title>
+  <link rel="icon" type="image/png" href="/assets/brand/favicon.png?v=20261221a" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/brand/apple-touch-icon.png?v=20261221a" />
+  <link rel="stylesheet" href="/static/styles.css?v=20261227a" />
+</head>
+<body>
+  <div class="page-shell">
+    <div class="layout-corner-bar">
+      <select id="theme-select" class="theme-toggle-btn" aria-label="Design wählen">
+        <option value="travel-buddy">Design: Wind &amp; Travel Buddy</option>
+        <option value="nautik">Design: Nautik / Cockpit</option>
+        <option value="nordlicht-dark">Design: Nordlicht Dark</option>
+        <option value="indigo-pastel">Design: Indigo Pastel</option>
+        <option value="ticket-dark">Design: Ticket Dark</option>
+        <option value="travel-glass">Design: Travel Glass</option>
+      </select>
+      <button id="toggle-layout-mode-btn" class="layout-toggle-btn" type="button" aria-pressed="false">
+        Layout bearbeiten
+      </button>
+    </div>
+
+    <header class="topbar">
+      <div class="topbar-brand">
+        <img
+          src="/assets/brand/logo-primary.png?v=20261221a"
+          alt="Wind &amp; Travel Buddy"
+          class="brand-logo brand-logo-full"
+        />
+        <img
+          src="/assets/brand/logo-mark.png?v=20261221a"
+          alt="Wind &amp; Travel Buddy"
+          class="brand-logo brand-logo-mark"
+        />
+        <div class="brand-copy">
+          <div class="editorial-eyebrow">NORD- &amp; OSTSEE &middot; WINGFOIL &amp; BUS &middot; STARTPUNKT HAMBURG</div>
+          <h1 class="topbar-title">Wind &amp; Travel Buddy</h1>
+          <p class="topbar-subtitle">
+            <span class="subtitle-main">Spots, Forecasts &amp; Reiseempfehlungen</span><span class="subtitle-sep" aria-hidden="true"> &middot; </span><span class="subtitle-origin">Startpunkt Hamburg</span>
+          </p>
+        </div>
+      </div>
+
+      <div id="topbar-controls" class="topbar-controls">
+        <div class="editable-control" data-control-id="region-filter">
+          <nav class="filter-group" aria-label="Region filtern">
+            <button class="filter-btn is-active" data-region="" data-text-id="filter-all">Alle</button>
+            <button class="filter-btn" data-region="ostsee" data-text-id="filter-ostsee">Ostsee</button>
+            <button class="filter-btn" data-region="nordsee" data-text-id="filter-nordsee">Nordsee</button>
+          </nav>
+          <button type="button" class="control-vis-toggle" data-toggle-control-vis="region-filter" title="Ein-/Ausblenden">Aus</button>
+          <span class="control-resize-handle" data-resize-control="region-filter" title="Größe ändern"></span>
+        </div>
+
+        <div class="editable-control" data-control-id="add-spot">
+          <button id="add-spot-btn" class="ghost-btn" type="button" data-text-id="add-spot">
+            + Spot
+          </button>
+          <button type="button" class="control-vis-toggle" data-toggle-control-vis="add-spot" title="Ein-/Ausblenden">Aus</button>
+          <span class="control-resize-handle" data-resize-control="add-spot" title="Größe ändern"></span>
+        </div>
+
+        <div class="editable-control" data-control-id="sync-live">
+          <button id="sync-live-btn" class="primary-btn" type="button" data-text-id="sync-live">
+            Live-Daten abrufen
+          </button>
+          <button type="button" class="control-vis-toggle" data-toggle-control-vis="sync-live" title="Ein-/Ausblenden">Aus</button>
+          <span class="control-resize-handle" data-resize-control="sync-live" title="Größe ändern"></span>
+        </div>
+
+        <div class="editable-control" data-control-id="recommendations">
+          <button
+            id="toggle-recommendations-btn"
+            class="ghost-btn switch-btn"
+            type="button"
+            role="switch"
+            aria-checked="false"
+          >
+            <span class="switch-label" data-text-id="recommendations">Empfehlungen</span>
+            <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+          </button>
+          <button type="button" class="control-vis-toggle" data-toggle-control-vis="recommendations" title="Ein-/Ausblenden">Aus</button>
+          <span class="control-resize-handle" data-resize-control="recommendations" title="Größe ändern"></span>
+        </div>
+
+        <div class="editable-control" data-control-id="traffic">
+          <button
+            id="toggle-traffic-btn"
+            class="ghost-btn switch-btn is-on"
+            type="button"
+            role="switch"
+            aria-checked="true"
+          >
+            <span class="switch-label" data-text-id="traffic">Verkehr</span>
+            <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+          </button>
+          <button type="button" class="control-vis-toggle" data-toggle-control-vis="traffic" title="Ein-/Ausblenden">Aus</button>
+          <span class="control-resize-handle" data-resize-control="traffic" title="Größe ändern"></span>
+        </div>
+      </div>
+    </header>
+
+    <div id="sync-status-banner" class="sync-banner" hidden role="status"></div>
+
+    <div id="layout-toolbar" class="layout-toolbar" hidden>
+      <div class="layout-toolbar-text">
+        <strong>Layout-Modus aktiv:</strong> Module, Spot-Karten und Buttons per Drag &amp; Drop verschieben, Button-Texte direkt anklicken zum Editieren und an der rechten unteren Ecke in der Größe ziehen. Erneut auf <strong>Layout speichern</strong> klicken, um alles festzuhalten.
+      </div>
+      <div class="layout-toolbar-actions">
+        <button id="equalize-buttons-btn" class="ghost-btn" type="button">
+          Buttons gleiche Höhe
+        </button>
+        <button id="reset-layout-btn" class="ghost-btn" type="button">
+          Standard wiederherstellen
+        </button>
+      </div>
+    </div>
+
+    <div id="layout-modules-root" class="layout-modules-root">
+      <div class="layout-module" data-module-id="trip-advisor">
+        <div class="module-edit-bar">
+          <div class="module-edit-left">
+            <span class="drag-grip" title="Zum Verschieben ziehen" aria-hidden="true">
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor">
+                <circle cx="4.5" cy="3" r="1.2" /><circle cx="9.5" cy="3" r="1.2" />
+                <circle cx="4.5" cy="7" r="1.2" /><circle cx="9.5" cy="7" r="1.2" />
+                <circle cx="4.5" cy="11" r="1.2" /><circle cx="9.5" cy="11" r="1.2" />
+              </svg>
+            </span>
+            <span class="module-edit-title">Modul: Bus-Trip-Empfehlung</span>
+          </div>
+          <div class="module-edit-actions">
+            <button type="button" class="mini-btn" data-layout-action="move-up" data-module-id="trip-advisor" title="Nach oben">Hoch</button>
+            <button type="button" class="mini-btn" data-layout-action="move-down" data-module-id="trip-advisor" title="Nach unten">Runter</button>
+            <button type="button" class="mini-btn" data-layout-action="toggle-visible" data-module-id="trip-advisor">Sichtbar</button>
+          </div>
+        </div>
+        <section id="trip-advisor-card" class="trip-advisor-card" aria-live="polite">
+          <div class="muted-text">Berechne wetterabhängige Bus-Trip-Empfehlung...</div>
+        </section>
+      </div>
+
+      <div class="layout-module" data-module-id="recommendations">
+        <div class="module-edit-bar">
+          <div class="module-edit-left">
+            <span class="drag-grip" title="Zum Verschieben ziehen" aria-hidden="true">
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor">
+                <circle cx="4.5" cy="3" r="1.2" /><circle cx="9.5" cy="3" r="1.2" />
+                <circle cx="4.5" cy="7" r="1.2" /><circle cx="9.5" cy="7" r="1.2" />
+                <circle cx="4.5" cy="11" r="1.2" /><circle cx="9.5" cy="11" r="1.2" />
+              </svg>
+            </span>
+            <span class="module-edit-title">Modul: KI-Reiseempfehlungen</span>
+          </div>
+          <div class="module-edit-actions">
+            <button type="button" class="mini-btn" data-layout-action="move-up" data-module-id="recommendations" title="Nach oben">Hoch</button>
+            <button type="button" class="mini-btn" data-layout-action="move-down" data-module-id="recommendations" title="Nach unten">Runter</button>
+            <button type="button" class="mini-btn" data-layout-action="toggle-visible" data-module-id="recommendations">Ausgeblendet</button>
+          </div>
+        </div>
+        <section id="recommendations-panel" class="recommendations-panel" hidden>
+          <div class="panel-header">
+            <div>
+              <h2>Recommendation Workbench &amp; KI-Historie</h2>
+              <p class="muted-text">Startpunkt Hamburg &middot; POST /recommendations (Default: w5-v2)</p>
+            </div>
+            <div class="panel-header-actions">
+              <button id="close-recommendations-btn" class="icon-btn" type="button" aria-label="Schließen">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                  <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="workbench-grid">
+            <form id="workbench-form" class="workbench-form">
+              <h3 class="workbench-title">Trip-Planer</h3>
+
+              <div class="form-row">
+                <label for="wb-region">Region</label>
+                <select id="wb-region">
+                  <option value="">Alle (Nord- &amp; Ostsee)</option>
+                  <option value="ostsee">Ostsee</option>
+                  <option value="nordsee">Nordsee</option>
+                </select>
+              </div>
+
+              <div class="form-grid-2">
+                <div class="form-row">
+                  <label for="wb-max-nights">Max. Nächte</label>
+                  <input id="wb-max-nights" type="number" min="0" max="5" value="2" />
+                </div>
+                <div class="form-row">
+                  <label for="wb-temperature">Temperatur</label>
+                  <input id="wb-temperature" type="number" step="0.1" min="0" max="2" value="0.2" />
+                </div>
+              </div>
+
+              <div class="form-row">
+                <label for="wb-prompt-version">Prompt-Version</label>
+                <input
+                  id="wb-prompt-version"
+                  type="text"
+                  list="prompt-version-options"
+                  value="w5-v2"
+                  placeholder="w5-v2"
+                />
+                <datalist id="prompt-version-options">
+                  <option value="w5-v2"></option>
+                  <option value="w5-v1"></option>
+                  <option value="w4-v2"></option>
+                </datalist>
+              </div>
+
+              <button id="create-ai-rec-btn" class="primary-btn workbench-submit-btn" type="submit">
+                Empfehlung generieren
+              </button>
+            </form>
+
+            <div class="workbench-output">
+              <h3 class="workbench-title">Deine Wind-Reise Empfehlung</h3>
+              <div id="workbench-error" class="workbench-error" hidden role="alert"></div>
+              <div id="workbench-result" class="workbench-result">
+                <div class="muted-text">Wähle deine Parameter und klicke auf „Empfehlung generieren“.</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="rec-history-header">Gespeicherte KI-Empfehlungen (inkl. Latenz &amp; Tokens)</div>
+          <div id="recommendations-list" class="recommendations-list"></div>
+        </section>
+      </div>
+
+      <div class="layout-module" data-module-id="spot-board">
+        <div class="module-edit-bar">
+          <div class="module-edit-left">
+            <span class="drag-grip" title="Zum Verschieben ziehen" aria-hidden="true">
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor">
+                <circle cx="4.5" cy="3" r="1.2" /><circle cx="9.5" cy="3" r="1.2" />
+                <circle cx="4.5" cy="7" r="1.2" /><circle cx="9.5" cy="7" r="1.2" />
+                <circle cx="4.5" cy="11" r="1.2" /><circle cx="9.5" cy="11" r="1.2" />
+              </svg>
+            </span>
+            <span class="module-edit-title">Modul: Spot-Übersicht (Karten einzeln verschiebbar)</span>
+          </div>
+          <div class="module-edit-actions">
+            <button type="button" class="mini-btn" data-layout-action="move-up" data-module-id="spot-board" title="Nach oben">Hoch</button>
+            <button type="button" class="mini-btn" data-layout-action="move-down" data-module-id="spot-board" title="Nach unten">Runter</button>
+            <button type="button" class="mini-btn" data-layout-action="toggle-visible" data-module-id="spot-board">Sichtbar</button>
+          </div>
+        </div>
+        <div class="spot-board-toolbar">
+          <span id="spot-count-label" class="muted-text">Spots</span>
+          <label class="spot-sort-control">
+            <span class="muted-text">Reihenfolge</span>
+            <select id="spot-sort-select" class="trip-nights-select" aria-label="Spots sortieren">
+              <option value="manual">Manuell (gespeichert)</option>
+              <option value="recommended">Beste Empfehlung zuerst</option>
+              <option value="drive">Kürzeste Fahrzeit ab HH</option>
+              <option value="region">Region (Ostsee / Nordsee)</option>
+              <option value="alpha">Alphabetisch (A-Z)</option>
+            </select>
+          </label>
+        </div>
+        <main id="spot-board" class="spot-board" aria-live="polite">
+          <div class="empty-state">Lade Spot- und Prognosedaten...</div>
+        </main>
+      </div>
+    </div>
+
+    <footer class="board-footer">
+      <span class="footer-brand">
+        <img src="/assets/brand/logo-mark.png?v=20261221a" alt="" class="footer-brand-icon" aria-hidden="true" />
+        <span id="board-timestamp" class="muted-text">Stand: --</span>
+      </span>
+      <span class="muted-text">Fehlende Werte werden transparent als "nicht geloggt" ausgewiesen.</span>
+    </footer>
+  </div>
+
+  <div id="spot-modal" class="modal-backdrop" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="spot-modal-title">
+      <div class="modal-header">
+        <div class="modal-title-wrap">
+          <img src="/assets/brand/logo-mark.png?v=20261221a" alt="" class="modal-brand-icon" aria-hidden="true" />
+          <h2 id="spot-modal-title">Spot bearbeiten</h2>
+        </div>
+        <button id="close-spot-modal-btn" class="icon-btn" type="button" aria-label="Schließen">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+            <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+          </svg>
+        </button>
+      </div>
+
+      <div id="spot-ai-toggle-bar" class="spot-ai-toggle-bar" hidden>
+        <span class="spot-ai-toggle-hint">Keine Idee? Lass dir passende Spots zu deinen bisherigen vorschlagen.</span>
+        <button id="toggle-spot-ai-btn" class="ghost-btn spot-ai-toggle-btn" type="button" aria-expanded="false" aria-controls="spot-ai-panel">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M8 1.5l1.4 3.6L13 6.5l-3.6 1.4L8 11.5 6.6 7.9 3 6.5l3.6-1.4L8 1.5zM12.5 10.5l.6 1.6 1.6.6-1.6.6-.6 1.6-.6-1.6-1.6-.6 1.6-.6.6-1.6z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" fill="none" />
+          </svg>
+          <span>KI-Vorschläge</span>
+        </button>
+      </div>
+
+      <section id="spot-ai-panel" class="spot-ai-panel" hidden aria-label="KI-Spot-Vorschläge">
+        <div id="spot-ai-coverage" class="spot-coverage-box">
+          <div class="muted-text">Analysiere Windrichtungs-Abdeckung...</div>
+        </div>
+
+        <div class="spot-ai-filters">
+          <div class="form-grid-2">
+            <div class="form-row">
+              <label for="ai-spot-region">Region</label>
+              <select id="ai-spot-region">
+                <option value="">Alle (Nord- &amp; Ostsee)</option>
+                <option value="ostsee">Ostsee</option>
+                <option value="nordsee">Nordsee</option>
+              </select>
+            </div>
+            <div class="form-row">
+              <label for="ai-spot-max-drive">Max. Fahrzeit ab HH</label>
+              <select id="ai-spot-max-drive">
+                <option value="">Egal</option>
+                <option value="90">bis 01:30 h</option>
+                <option value="120">bis 02:00 h</option>
+                <option value="180">bis 03:00 h</option>
+                <option value="270">bis 04:30 h</option>
+                <option value="360">bis 06:00 h</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <label for="ai-spot-preference">Wunsch / Fokus (optional)</label>
+            <input
+              id="ai-spot-preference"
+              type="text"
+              maxlength="240"
+              placeholder="z. B. Flachwasser, Stehrevier, Dänemark, ruhiger Bus-Spot..."
+            />
+          </div>
+
+          <div class="spot-ai-checks">
+            <label class="checkbox-row">
+              <input id="ai-spot-focus-gaps" type="checkbox" checked />
+              <span>Windrichtungs-Lücken priorisieren</span>
+            </label>
+            <label class="checkbox-row">
+              <input id="ai-spot-bus-only" type="checkbox" />
+              <span>Nur Bus-Übernachtung ok</span>
+            </label>
+            <label class="checkbox-row">
+              <input id="ai-spot-no-ferry" type="checkbox" checked />
+              <span>Ohne Fähre (nur Festland / Brücke)</span>
+            </label>
+            <label class="checkbox-row">
+              <input id="ai-spot-exclude-shown" type="checkbox" />
+              <span id="ai-spot-exclude-label">Bereits gezeigte ausschließen</span>
+            </label>
+          </div>
+
+          <div class="spot-ai-actions">
+            <button id="run-spot-suggest-btn" class="primary-btn" type="button">
+              Vorschläge generieren
+            </button>
+            <span id="spot-ai-meta" class="muted-text spot-ai-meta"></span>
+          </div>
+        </div>
+
+        <div id="spot-ai-error" class="form-error" hidden role="alert"></div>
+        <div id="spot-ai-results" class="spot-ai-results"></div>
+      </section>
+
+      <form id="spot-form" class="spot-form">
+        <input type="hidden" id="spot-field-id" />
+
+        <div class="form-row">
+          <label for="spot-field-name">Spot-Name</label>
+          <div class="input-with-action">
+            <input id="spot-field-name" type="text" required placeholder="z. B. Strukkamp / Fehmarn" />
+            <button id="lookup-spot-btn" class="ghost-btn" type="button">
+              Fahrzeit ermitteln
+            </button>
+          </div>
+          <span id="lookup-feedback" class="field-hint">Ermittelt Koordinaten und PKW-Fahrzeit ab Hamburg automatisch.</span>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-row">
+            <label for="spot-field-region">Region</label>
+            <select id="spot-field-region" required>
+              <option value="ostsee">Ostsee</option>
+              <option value="nordsee">Nordsee</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <label for="spot-field-drive">Fahrzeit ab HH (Min)</label>
+            <input id="spot-field-drive" type="number" min="10" max="600" placeholder="Auto oder manuell" />
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-row">
+            <label for="spot-field-dirs">Beste Windrichtungen</label>
+            <input id="spot-field-dirs" type="text" required placeholder="z. B. SO, S, SW, W oder ALL" />
+            <span class="field-hint">Inkl. 22,5&deg;-Toleranz (z. B. S passt auch zu SSO/SSW)</span>
+          </div>
+          <div class="form-row">
+            <label for="spot-field-knots">Mindestwind (kn)</label>
+            <input id="spot-field-knots" type="number" step="0.5" min="1" max="60" required value="12" />
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-row">
+            <label for="spot-field-lat">Breitengrad (optional)</label>
+            <input id="spot-field-lat" type="number" step="any" min="-90" max="90" placeholder="54.4268" />
+          </div>
+          <div class="form-row">
+            <label for="spot-field-lon">Längengrad (optional)</label>
+            <input id="spot-field-lon" type="number" step="any" min="-180" max="180" placeholder="11.1128" />
+          </div>
+        </div>
+
+        <div class="form-row">
+          <label for="spot-field-overnight-name">Übernachtungsempfehlung / Stellplatz (optional)</label>
+          <input id="spot-field-overnight-name" type="text" maxlength="140" placeholder="z. B. Campingplatz Grüner Brink" />
+        </div>
+
+        <div class="form-row">
+          <label for="spot-field-overnight-info">Hinweis zum Stellplatz (optional)</label>
+          <input id="spot-field-overnight-info" type="text" maxlength="260" placeholder="z. B. Wohnmobilstellplatz ca. 5 Min. entfernt" />
+        </div>
+
+        <label class="checkbox-row">
+          <input id="spot-field-bus" type="checkbox" checked />
+          <span>Bus-Übernachtung am Spot möglich</span>
+        </label>
+
+        <div id="spot-form-error" class="form-error" hidden></div>
+
+        <div class="modal-footer">
+          <button id="delete-spot-modal-btn" class="danger-btn" type="button" hidden>
+            Spot löschen
+          </button>
+          <div class="modal-footer-right">
+            <button id="cancel-spot-modal-btn" class="ghost-btn" type="button">
+              Abbrechen
+            </button>
+            <button id="save-spot-btn" class="primary-btn" type="submit">
+              Speichern
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script type="module" src="/static/js/app.js?v=20261227a"></script>
+</body>
+</html>

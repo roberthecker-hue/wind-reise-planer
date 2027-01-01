@@ -16,3 +16,4 @@ __pycache__/
 # IDE / macOS
 .idea/
 .DS_Store
+.pytest_cache/
